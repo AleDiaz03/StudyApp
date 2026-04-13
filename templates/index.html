@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyQuest</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        heading: ['"Press Start 2P"', 'cursive'],
+                        body: ['"VT323"', 'monospace'],
+                    },
+                    colors: {
+                        pastel: {
+                            lavender: '#E6D5F5',
+                            mint: '#C5E8D5',
+                            peach: '#FDDCB5',
+                            blue: '#C5D5E8',
+                            cream: '#FFF8ED',
+                            pink: '#F5D5E0',
+                            yellow: '#FFF3C4',
+                        }
+                    },
+                    borderWidth: {
+                        3: '3px',
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body class="bg-pastel-cream font-body text-gray-900 min-h-screen">
+
+    <!-- Setup Modal -->
+    <div id="setup-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div class="bg-pastel-cream border-3 border-black p-8 max-w-lg w-full mx-4" style="box-shadow: 4px 4px 0 #000;">
+            <h2 class="font-heading text-lg mb-6 text-center">Welcome to StudyQuest!</h2>
+            <p class="text-2xl mb-6 text-center">Set up your account to get started.</p>
+
+            <div class="mb-4">
+                <label class="font-heading text-xs block mb-2">Your Name</label>
+                <input id="setup-name" type="text" placeholder="Alejandro"
+                    class="w-full p-3 border-3 border-black bg-white text-xl font-body focus:outline-none focus:bg-pastel-yellow">
+            </div>
+
+            <div class="mb-4">
+                <label class="font-heading text-xs block mb-2">HuggingFace Token</label>
+                <input id="setup-token" type="password" placeholder="hf_..."
+                    class="w-full p-3 border-3 border-black bg-white text-xl font-body focus:outline-none focus:bg-pastel-yellow">
+                <p class="text-lg mt-1 text-gray-600">Get a free token at huggingface.co/settings/tokens</p>
+                <p class="text-lg mt-1 text-gray-600">Make sure to enable "Make calls to Inference Providers" permission!</p>
+            </div>
+
+            <div id="setup-error" class="hidden mb-4 p-3 bg-pastel-pink border-3 border-black text-lg"></div>
+
+            <button id="setup-submit" onclick="window.setupApp()"
+                class="w-full p-3 bg-pastel-mint border-3 border-black font-heading text-xs hover:bg-green-300 active:translate-x-0.5 active:translate-y-0.5 transition-transform"
+                style="box-shadow: 3px 3px 0 #000;">
+                Let's Go!
+            </button>
+
+            <div id="setup-loading" class="hidden mt-4 text-center text-xl">
+                Validating token... please wait...
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="flex items-center justify-center min-h-screen">
+        <p class="font-heading text-sm animate-pulse">Loading StudyQuest...</p>
+    </div>
+
+    <!-- Home View -->
+    <div id="home-view" class="hidden min-h-screen p-8">
+        <h1 id="welcome-msg" class="font-heading text-xl mb-8 text-center"></h1>
+
+        <div id="conversations-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 max-w-7xl mx-auto">
+            <!-- Conversation cards injected here -->
+        </div>
+    </div>
+
+    <!-- New Conversation Modal -->
+    <div id="new-conv-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div class="bg-pastel-cream border-3 border-black p-8 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto" style="box-shadow: 4px 4px 0 #000;">
+            <h2 class="font-heading text-sm mb-6">New Lecture</h2>
+
+            <div class="mb-4">
+                <label class="font-heading text-xs block mb-2">Lecture Name</label>
+                <input id="conv-name" type="text" placeholder="Macroeconomics - Chapter 5"
+                    class="w-full p-3 border-3 border-black bg-white text-xl font-body focus:outline-none focus:bg-pastel-yellow">
+            </div>
+
+            <div class="mb-4">
+                <label class="font-heading text-xs block mb-2">Instructions & Context</label>
+                <textarea id="conv-prompt" rows="4" placeholder="Describe the course and how you'd like to study..."
+                    class="w-full p-3 border-3 border-black bg-white text-xl font-body focus:outline-none focus:bg-pastel-yellow resize-none"></textarea>
+                <div class="mt-2 p-3 bg-pastel-blue border-3 border-black text-lg">
+                    <p class="font-heading text-xs mb-2">Examples:</p>
+                    <p>"This is a macroeconomics course, explain in simple terms but retain technicalities"</p>
+                    <p class="mt-1">"Advanced statistics course. Use formulas and mathematical notation when explaining."</p>
+                    <p class="mt-1">"Spanish literature class. Respond in Spanish when possible."</p>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <label class="font-heading text-xs block mb-2">Upload PDFs</label>
+                <div id="drop-zone"
+                    class="border-3 border-dashed border-black p-8 text-center cursor-pointer hover:bg-pastel-yellow transition-colors">
+                    <p class="text-2xl mb-2">Drop PDF files here or click to browse</p>
+                    <p class="text-lg text-gray-600">Only .pdf files accepted</p>
+                    <input id="file-input" type="file" multiple accept=".pdf" class="hidden">
+                </div>
+                <div id="file-list" class="mt-2 space-y-1"></div>
+            </div>
+
+            <div id="conv-error" class="hidden mb-4 p-3 bg-pastel-pink border-3 border-black text-lg"></div>
+
+            <div class="flex gap-4">
+                <button onclick="window.closeNewConvModal()"
+                    class="flex-1 p-3 bg-pastel-pink border-3 border-black font-heading text-xs hover:bg-red-300 transition-colors"
+                    style="box-shadow: 3px 3px 0 #000;">
+                    Cancel
+                </button>
+                <button id="create-conv-btn" onclick="window.createConversation()"
+                    class="flex-1 p-3 bg-pastel-mint border-3 border-black font-heading text-xs hover:bg-green-300 transition-colors"
+                    style="box-shadow: 3px 3px 0 #000;">
+                    Create
+                </button>
+            </div>
+
+            <div id="conv-loading" class="hidden mt-4 text-center">
+                <p class="text-xl animate-pulse">Creating conversation and processing PDFs...</p>
+                <p class="text-lg text-gray-600 mt-1">This may take a moment for large files.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Conversation View -->
+    <div id="conversation-view" class="hidden h-screen flex flex-col">
+        <!-- Top Bar -->
+        <div class="flex items-center justify-between p-3 bg-pastel-lavender border-b-3 border-black">
+            <button onclick="window.goHome()"
+                class="p-2 px-4 bg-pastel-cream border-3 border-black font-heading text-xs hover:bg-white transition-colors"
+                style="box-shadow: 2px 2px 0 #000;">
+                Back
+            </button>
+            <h2 id="conv-title" class="font-heading text-xs truncate mx-4"></h2>
+            <div class="w-20"></div>
+        </div>
+
+        <!-- Split Screen -->
+        <div class="flex flex-1 overflow-hidden">
+            <!-- Left: Chat Panel -->
+            <div class="w-1/2 flex flex-col border-r-3 border-black bg-white">
+                <div class="p-3 bg-pastel-blue border-b-3 border-black">
+                    <h3 class="font-heading text-xs">Chat</h3>
+                </div>
+                <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4">
+                    <div class="text-center text-xl text-gray-500 mt-8">
+                        Ask questions about your lectures!
+                    </div>
+                </div>
+                <div class="p-3 border-t-3 border-black flex gap-2">
+                    <input id="chat-input" type="text" placeholder="Ask a question..."
+                        class="flex-1 p-3 border-3 border-black bg-pastel-cream text-xl font-body focus:outline-none focus:bg-pastel-yellow"
+                        onkeydown="if(event.key==='Enter')window.sendMessage()">
+                    <button onclick="window.sendMessage()"
+                        class="p-3 px-6 bg-pastel-mint border-3 border-black font-heading text-xs hover:bg-green-300 transition-colors"
+                        style="box-shadow: 2px 2px 0 #000;">
+                        Send
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right: Flashcards / Quiz Panel -->
+            <div class="w-1/2 flex flex-col bg-pastel-cream">
+                <!-- Tab Navigation -->
+                <div class="flex border-b-3 border-black">
+                    <button id="tab-flashcards" onclick="window.switchTab('flashcards')"
+                        class="flex-1 p-3 font-heading text-xs border-r-3 border-black bg-pastel-peach hover:bg-orange-200 transition-colors tab-active">
+                        Flashcards
+                    </button>
+                    <button id="tab-quiz" onclick="window.switchTab('quiz')"
+                        class="flex-1 p-3 font-heading text-xs bg-pastel-lavender hover:bg-purple-200 transition-colors">
+                        Exam Mode
+                    </button>
+                </div>
+
+                <!-- Flashcards Content -->
+                <div id="flashcards-panel" class="flex-1 overflow-y-auto p-4">
+                    <!-- Controls -->
+                    <div id="flashcard-controls" class="space-y-4 mb-4">
+                        <div>
+                            <label class="font-heading text-xs block mb-2">Select Lectures</label>
+                            <div class="flex gap-2 items-start">
+                                <div class="flex-1 relative">
+                                    <button id="fc-dropdown-btn" onclick="window.toggleFcDropdown()"
+                                        class="w-full p-2 border-3 border-black bg-white text-xl font-body text-left flex justify-between items-center hover:bg-pastel-yellow"
+                                        style="box-shadow: 2px 2px 0 #000;">
+                                        <span id="fc-dropdown-label">All lectures selected</span>
+                                        <span class="font-heading text-xs ml-2">▼</span>
+                                    </button>
+                                    <div id="fc-dropdown-menu" class="hidden absolute z-10 w-full mt-1 bg-white border-3 border-black max-h-48 overflow-y-auto" style="box-shadow: 3px 3px 0 #000;">
+                                        <div id="fc-lecture-list"></div>
+                                    </div>
+                                </div>
+                                <button onclick="window.toggleAllFcLectures()" id="fc-select-all-btn"
+                                    class="p-2 px-3 bg-pastel-mint border-3 border-black font-heading text-xs hover:bg-green-300 whitespace-nowrap"
+                                    style="box-shadow: 2px 2px 0 #000;">
+                                    Select All
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="font-heading text-xs block mb-2">Number of Cards</label>
+                            <input id="fc-count" type="number" value="10" min="1" max="30"
+                                class="w-24 p-2 border-3 border-black bg-white text-xl font-body text-center">
+                        </div>
+                        <div class="flex gap-2 flex-wrap">
+                            <button onclick="window.generateFlashcards()"
+                                class="p-2 px-4 bg-pastel-mint border-3 border-black font-heading text-xs hover:bg-green-300"
+                                style="box-shadow: 2px 2px 0 #000;">
+                                Generate
+                            </button>
+                            <button onclick="window.loadFlashcards()"
+                                class="p-2 px-4 bg-pastel-blue border-3 border-black font-heading text-xs hover:bg-blue-300"
+                                style="box-shadow: 2px 2px 0 #000;">
+                                Load Saved
+                            </button>
+                            <button onclick="window.exportFlashcards()"
+                                class="p-2 px-4 bg-pastel-yellow border-3 border-black font-heading text-xs hover:bg-yellow-300"
+                                style="box-shadow: 2px 2px 0 #000;">
+                                Export CSV
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Loading -->
+                    <div id="fc-loading" class="hidden text-center py-8">
+                        <p class="text-xl animate-pulse">Generating flashcards...</p>
+                    </div>
+
+                    <!-- Card Display -->
+                    <div id="flashcard-display" class="hidden">
+                        <div class="text-center mb-2">
+                            <span id="fc-counter" class="font-heading text-xs"></span>
+                        </div>
+                        <div id="flashcard-container" class="perspective-1000 cursor-pointer mx-auto" style="max-width: 500px;" onclick="window.flipCard()">
+                            <div id="flashcard" class="flashcard">
+                                <div class="flashcard-front bg-pastel-peach border-3 border-black p-8 min-h-[200px] flex items-center justify-center text-center" style="box-shadow: 4px 4px 0 #000;">
+                                    <p id="fc-front" class="text-2xl"></p>
+                                </div>
+                                <div class="flashcard-back bg-pastel-mint border-3 border-black p-8 min-h-[200px] flex items-center justify-center text-center" style="box-shadow: 4px 4px 0 #000;">
+                                    <p id="fc-back" class="text-2xl"></p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex justify-center gap-4 mt-6">
+                            <button onclick="window.prevCard()"
+                                class="p-2 px-6 bg-pastel-blue border-3 border-black font-heading text-xs hover:bg-blue-300"
+                                style="box-shadow: 2px 2px 0 #000;">
+                                &lt; Prev
+                            </button>
+                            <button onclick="window.saveFlashcards()"
+                                class="p-2 px-6 bg-pastel-yellow border-3 border-black font-heading text-xs hover:bg-yellow-300"
+                                style="box-shadow: 2px 2px 0 #000;">
+                                Save All
+                            </button>
+                            <button onclick="window.nextCard()"
+                                class="p-2 px-6 bg-pastel-blue border-3 border-black font-heading text-xs hover:bg-blue-300"
+                                style="box-shadow: 2px 2px 0 #000;">
+                                Next &gt;
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quiz Content -->
+                <div id="quiz-panel" class="hidden flex-1 overflow-y-auto p-4">
+                    <!-- Quiz Setup -->
+                    <div id="quiz-setup" class="space-y-4">
+                        <div>
+                            <label class="font-heading text-xs block mb-2">Select Lectures</label>
+                            <div class="flex gap-2 items-start">
+                                <div class="flex-1 relative">
+                                    <button id="quiz-dropdown-btn" onclick="window.toggleQuizDropdown()"
+                                        class="w-full p-2 border-3 border-black bg-white text-xl font-body text-left flex justify-between items-center hover:bg-pastel-yellow"
+                                        style="box-shadow: 2px 2px 0 #000;">
+                                        <span id="quiz-dropdown-label">All lectures selected</span>
+                                        <span class="font-heading text-xs ml-2">▼</span>
+                                    </button>
+                                    <div id="quiz-dropdown-menu" class="hidden absolute z-10 w-full mt-1 bg-white border-3 border-black max-h-48 overflow-y-auto" style="box-shadow: 3px 3px 0 #000;">
+                                        <div id="quiz-lecture-list"></div>
+                                    </div>
+                                </div>
+                                <button onclick="window.toggleAllQuizLectures()" id="quiz-select-all-btn"
+                                    class="p-2 px-3 bg-pastel-mint border-3 border-black font-heading text-xs hover:bg-green-300 whitespace-nowrap"
+                                    style="box-shadow: 2px 2px 0 #000;">
+                                    Select All
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="font-heading text-xs block mb-2">Number of Questions</label>
+                            <input id="quiz-total" type="number" value="10" min="1" max="30"
+                                class="w-24 p-2 border-3 border-black bg-white text-xl font-body text-center"
+                                onchange="window.updateDistribution()">
+                        </div>
+                        <div>
+                            <label class="font-heading text-xs block mb-2">Question Distribution</label>
+                            <div class="flex gap-4">
+                                <div>
+                                    <label class="text-lg block">MCQ</label>
+                                    <input id="quiz-mcq" type="number" value="4" min="0"
+                                        class="w-20 p-2 border-3 border-black bg-white text-xl font-body text-center"
+                                        onchange="window.validateDistribution()">
+                                </div>
+                                <div>
+                                    <label class="text-lg block">True/False</label>
+                                    <input id="quiz-tf" type="number" value="3" min="0"
+                                        class="w-20 p-2 border-3 border-black bg-white text-xl font-body text-center"
+                                        onchange="window.validateDistribution()">
+                                </div>
+                                <div>
+                                    <label class="text-lg block">Short Answer</label>
+                                    <input id="quiz-sa" type="number" value="3" min="0"
+                                        class="w-20 p-2 border-3 border-black bg-white text-xl font-body text-center"
+                                        onchange="window.validateDistribution()">
+                                </div>
+                            </div>
+                            <p id="dist-warning" class="hidden text-lg text-red-600 mt-1"></p>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <label class="font-heading text-xs">Focus Weak Areas</label>
+                            <button id="quiz-weak-toggle" onclick="window.toggleWeak()"
+                                class="p-2 px-4 bg-gray-200 border-3 border-black font-body text-xl"
+                                style="box-shadow: 2px 2px 0 #000;">
+                                OFF
+                            </button>
+                        </div>
+                        <button onclick="window.startQuiz()"
+                            class="w-full p-3 bg-pastel-mint border-3 border-black font-heading text-xs hover:bg-green-300"
+                            style="box-shadow: 3px 3px 0 #000;">
+                            Start Quiz
+                        </button>
+
+                        <!-- Quiz History -->
+                        <div id="quiz-history-section" class="mt-6">
+                            <h4 class="font-heading text-xs mb-2">Past Quizzes</h4>
+                            <div id="quiz-history-list" class="space-y-1 text-xl"></div>
+                        </div>
+                    </div>
+
+                    <!-- Quiz Active -->
+                    <div id="quiz-active" class="hidden">
+                        <div class="mb-4 flex justify-between items-center">
+                            <span id="quiz-progress" class="font-heading text-xs"></span>
+                            <span id="quiz-score-live" class="font-heading text-xs"></span>
+                        </div>
+
+                        <div id="quiz-loading" class="hidden text-center py-8">
+                            <p class="text-xl animate-pulse">Generating question...</p>
+                        </div>
+
+                        <div id="quiz-question-area" class="hidden">
+                            <div class="bg-white border-3 border-black p-6 mb-4" style="box-shadow: 4px 4px 0 #000;">
+                                <span id="quiz-type-badge" class="inline-block px-3 py-1 border-3 border-black font-heading text-xs mb-3"></span>
+                                <p id="quiz-question-text" class="text-2xl"></p>
+                                <p id="quiz-statement" class="hidden text-2xl mt-2 italic"></p>
+                            </div>
+
+                            <!-- MCQ Options -->
+                            <div id="quiz-mcq-options" class="hidden space-y-2 mb-4"></div>
+
+                            <!-- T/F Buttons -->
+                            <div id="quiz-tf-buttons" class="hidden flex gap-4 mb-4">
+                                <button onclick="window.answerTF(true)"
+                                    class="flex-1 p-3 bg-pastel-mint border-3 border-black font-heading text-xs hover:bg-green-300"
+                                    style="box-shadow: 2px 2px 0 #000;">
+                                    TRUE
+                                </button>
+                                <button onclick="window.answerTF(false)"
+                                    class="flex-1 p-3 bg-pastel-pink border-3 border-black font-heading text-xs hover:bg-red-300"
+                                    style="box-shadow: 2px 2px 0 #000;">
+                                    FALSE
+                                </button>
+                            </div>
+
+                            <!-- Short Answer -->
+                            <div id="quiz-sa-input" class="hidden mb-4">
+                                <input id="quiz-sa-text" type="text" placeholder="Type your answer..."
+                                    class="w-full p-3 border-3 border-black bg-white text-xl font-body focus:outline-none focus:bg-pastel-yellow"
+                                    onkeydown="if(event.key==='Enter')window.submitShortAnswer()">
+                                <button onclick="window.submitShortAnswer()"
+                                    class="mt-2 p-2 px-6 bg-pastel-mint border-3 border-black font-heading text-xs hover:bg-green-300"
+                                    style="box-shadow: 2px 2px 0 #000;">
+                                    Submit
+                                </button>
+                            </div>
+
+                            <!-- Feedback -->
+                            <div id="quiz-feedback" class="hidden border-3 border-black p-4 mb-4" style="box-shadow: 3px 3px 0 #000;">
+                                <p id="quiz-feedback-result" class="font-heading text-xs mb-2"></p>
+                                <p id="quiz-feedback-text" class="text-xl"></p>
+                            </div>
+
+                            <button id="quiz-next-btn" class="hidden w-full p-3 bg-pastel-blue border-3 border-black font-heading text-xs hover:bg-blue-300"
+                                onclick="window.nextQuestion()"
+                                style="box-shadow: 3px 3px 0 #000;">
+                                Next Question
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Quiz Results -->
+                    <div id="quiz-results" class="hidden">
+                        <h3 class="font-heading text-sm mb-4 text-center">Quiz Complete!</h3>
+                        <div class="bg-white border-3 border-black p-6 mb-4 text-center" style="box-shadow: 4px 4px 0 #000;">
+                            <p id="quiz-final-score" class="font-heading text-lg mb-2"></p>
+                            <div id="quiz-type-breakdown" class="text-xl space-y-1"></div>
+                        </div>
+                        <div id="quiz-results-list" class="space-y-2 mb-4"></div>
+                        <div class="flex gap-4">
+                            <button onclick="window.reviewMistakes()"
+                                class="flex-1 p-3 bg-pastel-pink border-3 border-black font-heading text-xs hover:bg-red-300"
+                                style="box-shadow: 3px 3px 0 #000;">
+                                Review Mistakes
+                            </button>
+                            <button onclick="window.resetQuiz()"
+                                class="flex-1 p-3 bg-pastel-mint border-3 border-black font-heading text-xs hover:bg-green-300"
+                                style="box-shadow: 3px 3px 0 #000;">
+                                New Quiz
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="delete-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div class="bg-pastel-cream border-3 border-black p-8 max-w-sm w-full mx-4" style="box-shadow: 4px 4px 0 #000;">
+            <h3 class="font-heading text-xs mb-4">Delete Lecture?</h3>
+            <p class="text-xl mb-6">This will permanently delete this conversation and all its data.</p>
+            <div class="flex gap-4">
+                <button onclick="window.closeDeleteModal()"
+                    class="flex-1 p-2 bg-pastel-blue border-3 border-black font-heading text-xs hover:bg-blue-300"
+                    style="box-shadow: 2px 2px 0 #000;">
+                    Cancel
+                </button>
+                <button onclick="window.confirmDelete()"
+                    class="flex-1 p-2 bg-pastel-pink border-3 border-black font-heading text-xs hover:bg-red-300"
+                    style="box-shadow: 2px 2px 0 #000;">
+                    Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/components.js"></script>
+    <script src="/static/js/home.js"></script>
+    <script src="/static/js/chat.js"></script>
+    <script src="/static/js/flashcards.js"></script>
+    <script src="/static/js/quiz.js"></script>
+    <script src="/static/js/conversation.js"></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
